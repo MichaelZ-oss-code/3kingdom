@@ -1,0 +1,5 @@
+# .traeignore - AI development files, not part of production build
+# This directory contains AI-related configurations, prompts, and instructions
+*.log
+.DS_Store
+node_modules/

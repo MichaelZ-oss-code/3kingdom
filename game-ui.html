@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>三国棋牌 - 英雄对决</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-container">
+        <!-- 游戏头部 -->
+        <div class="game-header">
+            <h1>⚔️ 三国棋牌 ⚔️</h1>
+            <div class="game-info">
+                <span class="player-energy">玩家能量 <span>⚡5/5</span></span>
+                <span class="enemy-energy">敌方能量 <span>⚡3/5</span></span>
+                <span id="round-indicator">第1回合</span>
+                <span id="turn-indicator">回合: 玩家</span>
+                <span id="phase-indicator">阶段: 召唤</span>
+            </div>
+        </div>
+
+        <!-- 资源显示 -->
+        <div class="resources-display">
+            <div class="player-resources">
+                <span>💰 <span id="gold-count">0</span></span>
+                <span>🪵 <span id="wood-count">0</span></span>
+                <span>⚙️ <span id="iron-count">0</span></span>
+            </div>
+            <div class="enemy-resources">
+                <span>💰 <span id="enemy-gold-top">0</span></span>
+                <span>🪵 <span id="enemy-wood-top">0</span></span>
+                <span>⚙️ <span id="enemy-iron-top">0</span></span>
+            </div>
+        </div>
+
+        <!-- 战场 -->
+        <div class="battlefield">
+            <!-- 敌方区域 -->
+            <div class="enemy-area">
+                <h3>敌方阵地</h3>
+                <div class="character-slots" id="enemy-characters"></div>
+                <div class="enemy-hand-area">
+                    <div id="enemy-hand" style="display: flex; gap: 8px; justify-content: center; min-height: 60px;"></div>
+                </div>
+            </div>
+
+            <!-- 挑战区域 -->
+            <div class="challenge-area" id="challenge-area">
+                <div class="challenge-info">
+                    <h2 id="challenge-type">准备中...</h2>
+                    <p id="challenge-desc"></p>
+                    <p id="challenge-hint"></p>
+                    <div class="challenge-buttons">
+                        <button id="skip-challenge" class="btn btn-secondary">跳过挑战</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 玩家区域 -->
+            <div class="player-area">
+                <h3>我的阵地</h3>
+                <div class="character-slots" id="player-characters"></div>
+                <div class="player-hand-area">
+                    <div id="player-hand" style="display: flex; gap: 8px; justify-content: center; min-height: 80px; flex-wrap: wrap;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 游戏控制 -->
+        <div class="game-controls">
+            <button id="draw-btn" class="btn btn-primary">抽牌</button>
+            <button id="end-turn-btn" class="btn btn-primary">结束回合</button>
+            <button id="battle-log-btn" class="btn btn-secondary">战斗记录</button>
+            <button id="edit-btn" class="btn btn-secondary">编辑卡牌</button>
+            <button id="restart-btn" class="btn btn-warning">重新开始</button>
+            <span id="graveyard" style="margin-left: 20px;">墓地: 0</span>
+        </div>
+
+        <!-- 消息框 -->
+        <div id="message-box" class="message-box"></div>
+
+        <!-- 分数显示 -->
+        <div class="score-display">
+            <span>玩家分数: <span id="player-score">0</span></span>
+            <span>敌方分数: <span id="enemy-score">0</span></span>
+        </div>
+    </div>
+
+    <!-- 战斗日志 Modal -->
+    <div id="battle-log-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" id="close-battle-log">&times;</span>
+            <h2>战斗记录</h2>
+            <div id="battle-log-content"></div>
+        </div>
+    </div>
+
+    <!-- 编辑卡牌 Modal -->
+    <div id="editor-modal" class="modal">
+        <div class="modal-content" style="max-width: 90%; max-height: 90vh; overflow-y: auto;">
+            <span class="close" id="close-editor">&times;</span>
+            <h2>编辑卡牌</h2>
+            <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 20px;">
+                <div id="editor-grid" style="max-height: 70vh; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px;"></div>
+                <div id="edit-form" style="display: none;">
+                    <h3 id="edit-form-title">编辑卡牌</h3>
+                    <div class="form-group">
+                        <label>武力: <input type="number" id="edit-strength" min="0" max="100"></label>
+                    </div>
+                    <div class="form-group">
+                        <label>统帅: <input type="number" id="edit-leadership" min="0" max="100"></label>
+                    </div>
+                    <div class="form-group">
+                        <label>智力: <input type="number" id="edit-intelligence" min="0" max="100"></label>
+                    </div>
+                    <div class="form-group">
+                        <label>政治: <input type="number" id="edit-politics" min="0" max="100"></label>
+                    </div>
+                    <div class="form-group">
+                        <label>魅力: <input type="number" id="edit-charisma" min="0" max="100"></label>
+                    </div>
+                    <div class="form-group">
+                        <label>士兵: <input type="number" id="edit-soldiers" min="0" max="500"></label>
+                    </div>
+                    <button id="save-edit" class="btn btn-primary">保存</button>
+                    <button id="cancel-edit" class="btn btn-secondary">取消</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 结果 Overlay -->
+    <div id="result-overlay" class="result-overlay">
+        <div class="result-content">
+            <h2 id="result-title">结果</h2>
+            <div id="result-text"></div>
+            <button id="result-continue" class="btn btn-primary">继续</button>
+        </div>
+    </div>
+
+    <!-- 卡牌详情 Modal -->
+    <div id="card-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" id="close-modal">&times;</span>
+            <div id="card-detail"></div>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>

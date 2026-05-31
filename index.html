@@ -1,0 +1,2094 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>三国棋牌 - 英雄对决</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'SimHei', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        .game-container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 10px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ===== 头部 ===== */
+        .game-header {
+            text-align: center;
+            padding: 8px 0;
+        }
+
+        .game-header h1 {
+            font-size: 1.6em;
+            color: #ffd700;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+            margin-bottom: 6px;
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 0.85em;
+        }
+
+        .game-info span {
+            padding: 4px 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            white-space: nowrap;
+        }
+
+        /* ===== 资源栏 ===== */
+        .resources-display {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 10px;
+            font-size: 0.9em;
+        }
+
+        /* ===== 战场 ===== */
+        .battlefield {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .enemy-area, .player-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .enemy-area h3, .player-area h3 {
+            font-size: 1em;
+            color: #ffd700;
+        }
+
+        .character-slots {
+            display: flex;
+            gap: 10px;
+            min-height: 130px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            border: 2px solid rgba(255, 215, 0, 0.2);
+            width: 100%;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        /* ===== 角色卡 ===== */
+        .character-card {
+            width: 100px;
+            height: 150px;
+            border-radius: 10px;
+            padding: 6px 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .character-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .character-card.player-character {
+            background: linear-gradient(180deg, #2d5a27 0%, #1a3d16 100%);
+            border: 2px solid #4ade80;
+        }
+
+        .character-card.enemy-character {
+            background: linear-gradient(180deg, #8b2635 0%, #5c1a26 100%);
+            border: 2px solid #f87171;
+        }
+
+        .character-card.selected {
+            border-color: #ffd700;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+        }
+
+        .character-card.can-attack {
+            animation: pulse 1s infinite;
+        }
+
+        .character-card.skill-triggered {
+            animation: skillFlash 0.6s ease;
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 5px rgba(255, 0, 0, 0.5); }
+            50% { box-shadow: 0 0 20px rgba(255, 0, 0, 0.8); }
+        }
+
+        @keyframes skillFlash {
+            0% { filter: brightness(1); }
+            50% { filter: brightness(2); }
+            100% { filter: brightness(1); }
+        }
+
+        @keyframes shakeHit {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .character-card.hit {
+            animation: shakeHit 0.3s ease;
+        }
+
+        .character-card.dead {
+            animation: fadeOut 0.5s ease forwards;
+        }
+
+        @keyframes fadeOut {
+            to { opacity: 0; transform: scale(0.8) rotateZ(10deg); }
+        }
+
+        .character-name {
+            font-weight: bold;
+            font-size: 0.85em;
+            text-align: center;
+            color: #ffd700;
+        }
+
+        .character-skill-name {
+            font-size: 0.65em;
+            text-align: center;
+            color: #a78bfa;
+            font-style: italic;
+        }
+
+        .character-stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8em;
+        }
+
+        .stat-attack { color: #f87171; }
+        .stat-health { color: #4ade80; }
+
+        .stat-six-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1px;
+            font-size: 0.6em;
+            text-align: center;
+            line-height: 1.3;
+        }
+        .stat-six-grid .sg-item { color: #ccc; }
+        .stat-six-grid .sg-val { color: #ffd700; font-weight: bold; }
+
+        .stat-soldiers-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255,255,255,0.15);
+            border-radius: 3px;
+            margin-top: 2px;
+            overflow: hidden;
+        }
+        .stat-soldiers-bar .bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4ade80, #22c55e);
+            border-radius: 3px;
+            transition: width 0.3s;
+        }
+
+        .stat-cost {
+            position: absolute;
+            top: -6px;
+            left: -6px;
+            width: 24px;
+            height: 24px;
+            background: #3b82f6;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.8em;
+            border: 2px solid #fff;
+        }
+
+        .stat-armor {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            width: 24px;
+            height: 24px;
+            background: #6366f1;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7em;
+            border: 2px solid #fff;
+        }
+
+        .stat-immune {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            font-size: 0.65em;
+            color: #60a5fa;
+        }
+
+        /* ===== 手牌 ===== */
+        .hand-area {
+            display: flex;
+            gap: 8px;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            border: 2px solid rgba(255, 215, 0, 0.2);
+            min-height: 80px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .card-placeholder {
+            width: 60px;
+            height: 85px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8em;
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .hand-card {
+            width: 60px;
+            height: 85px;
+            border-radius: 8px;
+            padding: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+            border: 2px solid #a78bfa;
+        }
+
+        .hand-card:hover {
+            transform: translateY(-12px) scale(1.1);
+            z-index: 10;
+        }
+
+        .hand-card.can-summon {
+            border-color: #ffd700;
+            animation: glow 1.5s infinite;
+        }
+
+        @keyframes glow {
+            0%, 100% { box-shadow: 0 0 5px rgba(255, 215, 0, 0.5); }
+            50% { box-shadow: 0 0 15px rgba(255, 215, 0, 0.8); }
+        }
+
+        .hand-card .character-name { font-size: 0.75em; }
+        .hand-card .character-stats { font-size: 0.7em; }
+
+        /* ===== 挑战区域 ===== */
+        .challenge-area {
+            padding: 12px;
+            background: rgba(255, 215, 0, 0.08);
+            border-radius: 12px;
+            border: 2px solid rgba(255, 215, 0, 0.3);
+            text-align: center;
+            min-height: 80px;
+        }
+
+        .challenge-area h2 {
+            color: #ffd700;
+            font-size: 1.2em;
+            margin-bottom: 4px;
+        }
+
+        .challenge-area p {
+            font-size: 0.85em;
+            color: #ccc;
+        }
+
+        .challenge-area .challenge-hint {
+            color: #a78bfa;
+            font-size: 0.8em;
+        }
+
+        .challenge-buttons {
+            margin-top: 8px;
+        }
+
+        /* ===== 控制按钮 ===== */
+        .game-controls {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding: 8px 0;
+        }
+
+        .btn {
+            padding: 8px 18px;
+            font-size: 0.9em;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: #fff;
+        }
+
+        .btn:hover:not(:disabled) { transform: scale(1.05); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .btn-primary { background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%); }
+        .btn-secondary { background: linear-gradient(180deg, #6b7280 0%, #4b5563 100%); }
+        .btn-warning { background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%); }
+        .btn-danger { background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%); }
+
+        /* ===== 消息框 ===== */
+        .message-box {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.92);
+            color: #ffd700;
+            padding: 16px 32px;
+            border-radius: 12px;
+            font-size: 1.3em;
+            z-index: 200;
+            animation: fadeInOut 2s ease;
+            display: none;
+            text-align: center;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+        }
+
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+            20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+        }
+
+        /* ===== 分数 ===== */
+        .score-display {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            padding: 6px;
+            font-size: 0.9em;
+        }
+
+        /* ===== 墓地 ===== */
+        .graveyard-display {
+            text-align: center;
+            font-size: 0.85em;
+            color: #999;
+            padding: 4px;
+        }
+
+        /* ===== Modal ===== */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.85);
+        }
+
+        .modal-content {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            margin: 10% auto;
+            padding: 20px;
+            border: 2px solid #ffd700;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .close:hover { color: #ffd700; }
+
+        /* ===== 结果 Overlay ===== */
+        .result-overlay {
+            display: none;
+            position: fixed;
+            z-index: 150;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .result-content {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 2px solid #ffd700;
+            border-radius: 15px;
+            padding: 30px 40px;
+            text-align: center;
+        }
+
+        .result-content h2 {
+            font-size: 1.8em;
+            margin-bottom: 15px;
+        }
+
+        .result-win { color: #4ade80; }
+        .result-loss { color: #f87171; }
+
+        /* ===== 编辑器 ===== */
+        .editor-card {
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(255, 215, 0, 0.2);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .editor-card:hover { border-color: #ffd700; }
+        .editor-card.selected { border-color: #ffd700; background: rgba(255, 215, 0, 0.1); }
+
+        .editor-card h4 { color: #ffd700; margin-bottom: 6px; font-size: 0.9em; }
+
+        /* ===== 武将图鉴 ===== */
+        .codex-item {
+            padding: 8px 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 215, 0, 0.15);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .codex-item:hover { border-color: #ffd700; background: rgba(255, 215, 0, 0.08); }
+        .codex-item.active { border-color: #ffd700; background: rgba(255, 215, 0, 0.15); }
+        .codex-item .ci-name { font-weight: bold; color: #ffd700; font-size: 0.95em; flex: 1; }
+        .codex-item .ci-cost { background: #3b82f6; border-radius: 50%; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 0.75em; font-weight: bold; border: 1px solid #fff; }
+        .codex-item .ci-skill { color: #a78bfa; font-size: 0.8em; }
+
+        .codex-detail-card {
+            background: linear-gradient(180deg, #2d5a27 0%, #1a3d16 100%);
+            border: 2px solid #4ade80;
+            border-radius: 12px;
+            padding: 16px;
+            max-width: 260px;
+        }
+        .codex-detail-card .cdc-name { font-size: 1.3em; font-weight: bold; color: #ffd700; text-align: center; }
+        .codex-detail-card .cdc-skill { text-align: center; color: #a78bfa; font-style: italic; margin: 4px 0 8px; }
+        .codex-detail-card .cdc-desc { text-align: center; color: #ccc; font-size: 0.85em; background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: 6px; margin-bottom: 10px; }
+        .codex-detail-card .cdc-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; font-size: 0.9em; text-align: center; }
+        .codex-detail-card .cdc-stats .cdc-stat-label { color: #999; font-size: 0.75em; }
+        .codex-detail-card .cdc-stats .cdc-stat-val { color: #ffd700; font-weight: bold; }
+        .codex-detail-card .cdc-cost-row { text-align: center; margin-top: 8px; color: #60a5fa; font-size: 0.9em; }
+
+        .stats-grid { font-size: 0.75em; }
+        .stat-row { display: flex; justify-content: space-between; padding: 2px 0; }
+        .stat-label { color: #999; }
+
+        .form-group { margin: 8px 0; }
+        .form-group label { display: block; font-size: 0.9em; margin-bottom: 4px; }
+        .form-group input {
+            width: 100%;
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: 1px solid #555;
+            background: #1e293b;
+            color: #fff;
+        }
+
+        /* ===== 游戏结束画面 ===== */
+        .game-over-overlay {
+            display: none;
+            position: fixed;
+            z-index: 300;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        .game-over-overlay h1 {
+            font-size: 3em;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        }
+
+        .game-over-overlay .final-score {
+            font-size: 1.5em;
+            margin-bottom: 30px;
+        }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 600px) {
+            .game-container { padding: 5px; }
+            .game-header h1 { font-size: 1.2em; }
+            .game-info { gap: 4px; font-size: 0.75em; }
+            .game-info span { padding: 3px 8px; }
+            .character-card { width: 85px; height: 125px; padding: 4px; }
+            .character-name { font-size: 0.75em; }
+            .character-stats { font-size: 0.7em; }
+            .stat-six-grid { font-size: 0.5em; }
+            .hand-card { width: 50px; height: 72px; padding: 4px; }
+            .hand-card .character-name { font-size: 0.65em; }
+            .hand-card .character-stats { font-size: 0.6em; }
+            .btn { padding: 6px 12px; font-size: 0.8em; }
+            .challenge-area h2 { font-size: 1em; }
+            .stat-cost { width: 20px; height: 20px; font-size: 0.7em; }
+            .stat-armor { width: 20px; height: 20px; font-size: 0.6em; }
+            #codex-content { grid-template-columns: 1fr !important; }
+            .codex-detail-card { max-width: 100%; }
+        }
+
+        @media (min-width: 1200px) {
+            .game-container { max-width: 1000px; }
+            .character-card { width: 120px; height: 170px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <!-- 游戏头部 -->
+        <div class="game-header">
+            <h1>⚔️ 三国棋牌 ⚔️</h1>
+            <div class="game-info">
+                <span class="player-energy">玩家 ⚡<span>5/5</span></span>
+                <span class="enemy-energy">敌方 ⚡<span>3/5</span></span>
+                <span id="round-indicator">第1回合</span>
+                <span id="turn-indicator">玩家回合</span>
+                <span id="phase-indicator">召唤阶段</span>
+            </div>
+        </div>
+
+        <!-- 资源显示 -->
+        <div class="resources-display">
+            <div class="player-resources">
+                💰<span id="gold-count">0</span> 🪵<span id="wood-count">0</span> ⚙️<span id="iron-count">0</span>
+            </div>
+            <div class="enemy-resources">
+                💰<span id="enemy-gold-top">0</span> 🪵<span id="enemy-wood-top">0</span> ⚙️<span id="enemy-iron-top">0</span>
+            </div>
+        </div>
+
+        <!-- 战场 -->
+        <div class="battlefield">
+            <!-- 敌方区域 -->
+            <div class="enemy-area">
+                <h3>🎌 敌方阵地</h3>
+                <div class="character-slots" id="enemy-characters"></div>
+                <div class="hand-area" id="enemy-hand"></div>
+            </div>
+
+            <!-- 挑战区域 -->
+            <div class="challenge-area" id="challenge-area">
+                <h2 id="challenge-type">准备中...</h2>
+                <p id="challenge-desc"></p>
+                <p id="challenge-hint" class="challenge-hint"></p>
+                <div class="challenge-buttons">
+                    <button id="skip-challenge" class="btn btn-danger">跳过挑战</button>
+                </div>
+            </div>
+
+            <!-- 玩家区域 -->
+            <div class="player-area">
+                <h3>🏴 我的阵地</h3>
+                <div class="character-slots" id="player-characters"></div>
+                <div class="hand-area" id="player-hand"></div>
+            </div>
+        </div>
+
+        <!-- 游戏控制 -->
+        <div class="game-controls">
+            <button id="draw-btn" class="btn btn-primary">🃏 抽牌</button>
+            <button id="end-turn-btn" class="btn btn-primary">⏭ 结束回合</button>
+            <button id="codex-btn" class="btn btn-secondary">📖 武将图鉴</button>
+            <button id="battle-log-btn" class="btn btn-secondary">📜 战斗记录</button>
+            <button id="edit-btn" class="btn btn-secondary">✏️ 编辑卡牌</button>
+            <button id="restart-btn" class="btn btn-warning">🔄 重新开始</button>
+        </div>
+
+        <!-- 消息框 -->
+        <div id="message-box" class="message-box"></div>
+
+        <!-- 分数 + 墓地 -->
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:4px 0;">
+            <div class="score-display">
+                <span>🏆 玩家: <span id="player-score">0</span>/5</span>
+                <span>💀 敌方: <span id="enemy-score">0</span>/5</span>
+            </div>
+            <div class="graveyard-display" id="graveyard">⚰️ 墓地: 0</div>
+        </div>
+    </div>
+
+    <!-- 战斗日志 Modal -->
+    <div id="battle-log-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" id="close-battle-log">&times;</span>
+            <h2>📜 战斗记录</h2>
+            <div id="battle-log-content"></div>
+        </div>
+    </div>
+
+    <!-- 编辑卡牌 Modal -->
+    <div id="editor-modal" class="modal">
+        <div class="modal-content" style="max-width: 90%; max-height: 90vh; overflow-y: auto;">
+            <span class="close" id="close-editor">&times;</span>
+            <h2>✏️ 编辑卡牌</h2>
+            <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 20px;">
+                <div id="editor-grid" style="max-height: 70vh; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px;"></div>
+                <div id="edit-form" style="display: none;">
+                    <h3 id="edit-form-title">编辑卡牌</h3>
+                    <div class="form-group"><label>武力: <input type="number" id="edit-strength" min="0" max="100"></label></div>
+                    <div class="form-group"><label>统帅: <input type="number" id="edit-leadership" min="0" max="100"></label></div>
+                    <div class="form-group"><label>智力: <input type="number" id="edit-intelligence" min="0" max="100"></label></div>
+                    <div class="form-group"><label>政治: <input type="number" id="edit-politics" min="0" max="100"></label></div>
+                    <div class="form-group"><label>魅力: <input type="number" id="edit-charisma" min="0" max="100"></label></div>
+                    <div class="form-group"><label>兵力: <input type="number" id="edit-soldiers" min="0" max="500"></label></div>
+                    <div class="form-group"><label>费用: <input type="number" id="edit-cost" min="1" max="10"></label></div>
+                    <button id="save-edit" class="btn btn-primary">保存</button>
+                    <button id="cancel-edit" class="btn btn-secondary">取消</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 武将图鉴 Modal -->
+    <div id="codex-modal" class="modal">
+        <div class="modal-content" style="max-width: 95%; max-height: 90vh; overflow-y: auto;">
+            <span class="close" id="close-codex">&times;</span>
+            <h2>📖 武将图鉴</h2>
+            <div id="codex-content" style="display: grid; grid-template-columns: 280px 1fr; gap: 16px; min-height: 400px;">
+                <!-- 左侧：武将列表 -->
+                <div style="border-right: 1px solid rgba(255,215,0,0.2); padding-right: 12px;">
+                    <!-- 搜索框 -->
+                    <input type="text" id="codex-search" placeholder="🔍 搜索武将名/技能..." style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid #555;background:#1e293b;color:#fff;margin-bottom:8px;font-size:0.9em;">
+                    <!-- 阵营过滤 -->
+                    <div id="codex-factions" style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+                        <button class="faction-btn" data-faction="魏" style="background:#3b82f6;border:none;color:#fff;padding:4px 12px;border-radius:12px;font-size:0.8em;cursor:pointer;opacity:0.5;transition:opacity 0.2s;">魏</button>
+                        <button class="faction-btn" data-faction="蜀" style="background:#22c55e;border:none;color:#fff;padding:4px 12px;border-radius:12px;font-size:0.8em;cursor:pointer;opacity:0.5;transition:opacity 0.2s;">蜀</button>
+                        <button class="faction-btn" data-faction="吴" style="background:#f59e0b;border:none;color:#fff;padding:4px 12px;border-radius:12px;font-size:0.8em;cursor:pointer;opacity:0.5;transition:opacity 0.2s;">吴</button>
+                        <button class="faction-btn" data-faction="群" style="background:#8b5cf6;border:none;color:#fff;padding:4px 12px;border-radius:12px;font-size:0.8em;cursor:pointer;opacity:0.5;transition:opacity 0.2s;">群</button>
+                    </div>
+                    <div id="codex-list" style="max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;"></div>
+                    <button id="add-hero-btn" class="btn btn-primary" style="width:100%; margin-top:12px;">➕ 新增武将</button>
+                </div>
+                <!-- 右侧：详情 / 新增表单 -->
+                <div id="codex-detail" style="padding-left: 8px;">
+                    <div id="codex-detail-view" style="display:none;"></div>
+                    <div id="codex-add-form" style="display:none;">
+                        <h3 style="color:#ffd700; margin-bottom:12px;">➕ 新增武将</h3>
+                        <div class="form-group"><label>姓名: <input type="text" id="add-name" placeholder="武将姓名" style="width:100%;"></label></div>
+                        <div class="form-group"><label>阵营:
+                            <select id="add-faction" style="width:100%; padding:6px 10px; border-radius:6px; border:1px solid #555; background:#1e293b; color:#fff;">
+                                <option value="蜀">蜀</option>
+                                <option value="魏">魏</option>
+                                <option value="吴">吴</option>
+                                <option value="群">群</option>
+                            </select>
+                        </label></div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                            <div class="form-group"><label>武力: <input type="number" id="add-strength" min="0" max="100" value="50"></label></div>
+                            <div class="form-group"><label>智力: <input type="number" id="add-intelligence" min="0" max="100" value="50"></label></div>
+                            <div class="form-group"><label>政治: <input type="number" id="add-politics" min="0" max="100" value="50"></label></div>
+                            <div class="form-group"><label>兵力: <input type="number" id="add-soldiers" min="0" max="500" value="80"></label></div>
+                        </div>
+                        <div class="form-group"><label>技能: <input type="text" id="add-skill" placeholder="技能名称，如：无双" style="width:100%;"></label></div>
+                        <div class="form-group"><label>效果: <input type="text" id="add-skill-desc" placeholder="效果描述，如：攻击伤害+1" style="width:100%;"></label></div>
+                        <div class="form-group"><label>简介: <input type="text" id="add-desc" placeholder="一句话简介，如：人中吕布，马中赤兔" style="width:100%;"></label></div>
+                        <div style="color:#888; font-size:0.8em; margin-bottom:8px;">💡 统帅/魅力/费用/触发时机将自动生成</div>
+                        <div style="display:flex; gap:8px; margin-top:12px;">
+                            <button id="save-new-hero" class="btn btn-primary">💾 保存</button>
+                            <button id="cancel-new-hero" class="btn btn-secondary">取消</button>
+                        </div>
+                    </div>
+                    <div id="codex-placeholder" style="text-align:center; color:#666; padding-top:40%;">
+                        ← 选择武将查看详情
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 结果 Overlay -->
+    <div id="result-overlay" class="result-overlay">
+        <div class="result-content">
+            <h2 id="result-title">结果</h2>
+            <div id="result-text"></div>
+            <button id="result-continue" class="btn btn-primary" style="margin-top:15px;">继续</button>
+        </div>
+    </div>
+
+    <!-- 游戏结束 Overlay -->
+    <div id="game-over-overlay" class="game-over-overlay">
+        <h1 id="game-over-title"></h1>
+        <div class="final-score" id="game-over-score"></div>
+        <button id="game-over-restart" class="btn btn-primary" style="font-size:1.2em; padding:12px 40px;">再来一局</button>
+    </div>
+
+    <!-- ===== 游戏逻辑 ===== -->
+    <script>
+    /**
+     * GameState - 游戏状态管理器
+     */
+    class GameState {
+        constructor() { this.initializeState(); }
+
+        initializeState() {
+            this.allCards = [];
+            this.deck = [];
+            this.graveyard = [];
+
+            this.player = {
+                hand: [], characters: [],
+                energy: 5, maxEnergy: 5,
+                resources: { gold: 0, wood: 0, iron: 0 },
+                score: 0
+            };
+
+            this.enemy = {
+                hand: [], characters: [],
+                energy: 3, maxEnergy: 5,
+                resources: { gold: 0, wood: 0, iron: 0 },
+                score: 0
+            };
+
+            this.turn = { count: 1, current: 'player', phase: 'summon' };
+            this.challenge = { active: false, type: null, selectedCharacterIndex: null };
+            this.ui = { selectedCard: null, selectedCharacter: null, gameOver: false, selectedEditCard: null };
+            this.battleLog = [];
+            this.audio = { context: null, enabled: true };
+        }
+
+        // 玩家操作
+        addPlayerHand(card) { this.player.hand.push(card); }
+        removePlayerHand(index) { return this.player.hand.splice(index, 1)[0]; }
+        getPlayerHand() { return this.player.hand; }
+        addPlayerCharacter(c) { this.player.characters.push(c); }
+        removePlayerCharacter(index) { return this.player.characters.splice(index, 1)[0]; }
+        getPlayerCharacters() { return this.player.characters; }
+
+        // 敌方操作
+        addEnemyHand(card) { this.enemy.hand.push(card); }
+        removeEnemyHand(index) { return this.enemy.hand.splice(index, 1)[0]; }
+        getEnemyHand() { return this.enemy.hand; }
+        addEnemyCharacter(c) { this.enemy.characters.push(c); }
+        removeEnemyCharacter(index) { return this.enemy.characters.splice(index, 1)[0]; }
+        getEnemyCharacters() { return this.enemy.characters; }
+
+        // 能量
+        consumePlayerEnergy(amount) { this.player.energy = Math.max(0, this.player.energy - amount); }
+        addPlayerEnergy(amount) { this.player.energy = Math.min(this.player.maxEnergy, this.player.energy + amount); }
+        resetPlayerEnergy() { this.player.energy = this.player.maxEnergy; }
+        getPlayerEnergy() { return this.player.energy; }
+        setEnemyEnergy(v) { this.enemy.energy = Math.min(this.enemy.maxEnergy, Math.max(0, v)); }
+        getEnemyEnergy() { return this.enemy.energy; }
+
+        // 资源
+        addPlayerResources(g, w, i) { this.player.resources.gold += g; this.player.resources.wood += w; this.player.resources.iron += i; }
+        subtractPlayerResources(g, w, i) {
+            this.player.resources.gold = Math.max(0, this.player.resources.gold - g);
+            this.player.resources.wood = Math.max(0, this.player.resources.wood - w);
+            this.player.resources.iron = Math.max(0, this.player.resources.iron - i);
+        }
+
+        // 回合
+        switchTurn() { this.turn.current = this.turn.current === 'player' ? 'enemy' : 'player'; }
+        nextTurn() { this.turn.count++; }
+        setPhase(phase) { this.turn.phase = phase; }
+        getCurrentTurn() { return this.turn.current; }
+        getTurnCount() { return this.turn.count; }
+        getPhase() { return this.turn.phase; }
+
+        // 挑战
+        activateChallenge(type) { this.challenge.active = true; this.challenge.type = type; }
+        deactivateChallenge() { this.challenge.active = false; this.challenge.type = null; this.challenge.selectedCharacterIndex = null; }
+        isChallengeActive() { return this.challenge.active; }
+        getChallengeType() { return this.challenge.type; }
+        selectCharacterForChallenge(index) { this.challenge.selectedCharacterIndex = index; }
+        getSelectedCharacterForChallenge() { return this.challenge.selectedCharacterIndex; }
+
+        // 分数
+        addPlayerScore(p = 1) { this.player.score += p; }
+        addEnemyScore(p = 1) { this.enemy.score += p; }
+        getPlayerScore() { return this.player.score; }
+        getEnemyScore() { return this.enemy.score; }
+
+        // 墓地
+        addToGraveyard(c) { this.graveyard.push(c); }
+        getGraveyardCount() { return this.graveyard.length; }
+
+        // 日志
+        addLog(message) {
+            this.battleLog.unshift(`[第${this.turn.count}回合] ${message}`);
+            if (this.battleLog.length > 50) this.battleLog.pop();
+        }
+        getLogs() { return this.battleLog; }
+
+        // 游戏结束
+        setGameOver(s) { this.ui.gameOver = s; }
+        isGameOver() { return this.ui.gameOver; }
+
+        reset() { this.initializeState(); }
+    }
+
+    /**
+     * BattleEngine - 战斗引擎
+     */
+    class BattleEngine {
+        constructor(gameState) { this.state = gameState; }
+
+        generateTempEnemy(cards) {
+            const t = cards[Math.floor(Math.random() * cards.length)];
+            return { ...t, health: t.soldiers, armor: 0 };
+        }
+
+        // 武力挑战：武力 + 兵力×统帅加成，可能触发单挑
+        resolveStrengthChallenge(playerChar, enemyChar) {
+            const playerPower = playerChar.strength + playerChar.soldiers * (playerChar.leadership / 100);
+            const enemyPower = enemyChar.strength + enemyChar.soldiers * (enemyChar.leadership / 100);
+            const strengthDiff = Math.abs(playerChar.strength - enemyChar.strength);
+            const duelChance = Math.min(0.35, strengthDiff * 0.003);
+
+            const detail = `${playerChar.name}[武${playerChar.strength}+兵${playerChar.soldiers}×统${playerChar.leadership}/100=${playerPower.toFixed(1)}] vs ${enemyChar.name}[武${enemyChar.strength}+兵${enemyChar.soldiers}×统${enemyChar.leadership}/100=${enemyPower.toFixed(1)}]`;
+
+            if (Math.random() < duelChance) {
+                if (playerChar.strength > enemyChar.strength) {
+                    return { result: 'win', text: `⚔️ 单挑获胜！${playerChar.name} 斩杀 ${enemyChar.name}！`, sound: 'duel', enemyDamage: null, playerDamage: null, detail: `${detail} → 武力差${strengthDiff}触发单挑(${(duelChance*100).toFixed(0)}%)，${playerChar.name}武力更高，斩杀！` };
+                } else {
+                    return { result: 'loss', text: `⚔️ 单挑失败！${playerChar.name} 被斩杀！`, sound: 'lose', enemyDamage: null, playerDamage: Infinity, detail: `${detail} → 武力差${strengthDiff}触发单挑(${(duelChance*100).toFixed(0)}%)，${enemyChar.name}武力更高，斩杀！` };
+                }
+            } else if (playerPower > enemyPower) {
+                const damage = Math.max(1, Math.floor((playerPower - enemyPower) / 15) + 1);
+                return { result: 'win', text: `💪 武力胜利！${playerChar.name} 造成 ${damage} 伤害`, sound: 'attack', enemyDamage: damage, playerDamage: 0, detail: `${detail} → 战力胜${(playerPower-enemyPower).toFixed(1)}，伤害=⌊差值/15⌋+1=${damage}` };
+            } else if (playerPower < enemyPower) {
+                const damage = Math.max(1, Math.floor((enemyPower - playerPower) / 15) + 1);
+                return { result: 'loss', text: `💢 武力不足！${playerChar.name} 受到 ${damage} 伤害`, sound: 'attack', enemyDamage: 0, playerDamage: damage, detail: `${detail} → 战力负${(enemyPower-playerPower).toFixed(1)}，伤害=⌊差值/15⌋+1=${damage}` };
+            } else {
+                return { result: 'draw', text: '🤝 势均力敌！', sound: 'click', enemyDamage: 0, playerDamage: 0, detail: `${detail} → 战力相同，平局` };
+            }
+        }
+
+        // 智力挑战：智力 + 统帅辅助，带概率判定
+        resolveIntelligenceChallenge(playerChar, enemyChar) {
+            const playerPower = playerChar.intelligence + playerChar.leadership * 0.5;
+            const enemyPower = enemyChar.intelligence + enemyChar.leadership * 0.5;
+            const winChance = Math.min(Math.max((playerPower - enemyPower + 30) / 100, 0.1), 0.9);
+
+            const detail = `${playerChar.name}[智${playerChar.intelligence}+统${playerChar.leadership}×0.5=${playerPower.toFixed(1)}] vs ${enemyChar.name}[智${enemyChar.intelligence}+统${enemyChar.leadership}×0.5=${enemyPower.toFixed(1)}]，胜率${(winChance*100).toFixed(0)}%`;
+
+            if (Math.random() < winChance) {
+                const damage = Math.max(1, Math.floor((playerChar.intelligence - enemyChar.intelligence * 0.6) / 8) + 2);
+                return { result: 'win', text: `🧠 智胜！${playerChar.name} 造成 ${damage} 伤害`, sound: 'attack', enemyDamage: damage, playerDamage: 0, detail: `${detail} → 判定成功，伤害=⌊(智${playerChar.intelligence}-智${enemyChar.intelligence}×0.6)/8⌋+2=${damage}` };
+            } else {
+                const damage = Math.max(1, Math.floor((enemyChar.intelligence - playerChar.intelligence * 0.6) / 10) + 1);
+                return { result: 'loss', text: `😵 计不如人！${playerChar.name} 受到 ${damage} 伤害`, sound: 'attack', enemyDamage: 0, playerDamage: damage, detail: `${detail} → 判定失败，伤害=⌊(智${enemyChar.intelligence}-智${playerChar.intelligence}×0.6)/10⌋+1=${damage}` };
+            }
+        }
+
+        // 政治挑战：政治 + 魅力辅助，胜利获资源
+        resolvePoliticsChallenge(playerChar, enemyChar) {
+            const playerPower = playerChar.politics + playerChar.charisma;
+            const enemyPower = enemyChar.politics + enemyChar.charisma;
+            const winChance = Math.min(Math.max(0.4 + (playerPower - enemyPower) / 200, 0.1), 0.9);
+
+            const detail = `${playerChar.name}[政${playerChar.politics}+魅${playerChar.charisma}=${playerPower}] vs ${enemyChar.name}[政${enemyChar.politics}+魅${enemyChar.charisma}=${enemyPower}]，胜率${(winChance*100).toFixed(0)}%`;
+
+            if (Math.random() < winChance) {
+                const goldGain = Math.floor(Math.random() * 6) + 4;
+                const woodGain = Math.floor(Math.random() * 4) + 2;
+                const ironGain = Math.floor(Math.random() * 3) + 1;
+                const damage = Math.max(1, Math.floor((playerChar.charisma - enemyChar.politics * 0.4) / 18) + 1);
+                return {
+                    result: 'win',
+                    text: `👑 政治胜利！获得 💰${goldGain} 🪵${woodGain} ⚙️${ironGain}`,
+                    sound: 'resource', enemyDamage: damage, playerDamage: 0,
+                    resources: { gold: goldGain, wood: woodGain, iron: ironGain },
+                    detail: `${detail} → 判定成功，伤害=⌊(魅${playerChar.charisma}-政${enemyChar.politics}×0.4)/18⌋+1=${damage}，获💰${goldGain}🪵${woodGain}⚙️${ironGain}`
+                };
+            } else {
+                const goldLoss = Math.min(this.state.player.resources.gold, Math.floor(Math.random() * 4) + 2);
+                const damage = Math.max(1, Math.floor((enemyChar.charisma - playerChar.politics * 0.4) / 18) + 1);
+                return {
+                    result: 'loss',
+                    text: `📉 政治失败！损失 💰${goldLoss}，${playerChar.name} 受到 ${damage} 伤害`,
+                    sound: 'resource', enemyDamage: 0, playerDamage: damage,
+                    resourceLoss: { gold: goldLoss, wood: 0, iron: 0 },
+                    detail: `${detail} → 判定失败，伤害=⌊(魅${enemyChar.charisma}-政${playerChar.politics}×0.4)/18⌋+1=${damage}，失💰${goldLoss}`
+                };
+            }
+        }
+
+        resolveChallenge(playerCharIndex, challengeType, allCards) {
+            const playerChars = this.state.getPlayerCharacters();
+            const enemyChars = this.state.getEnemyCharacters();
+            if (!playerChars[playerCharIndex]) return null;
+
+            const playerChar = playerChars[playerCharIndex];
+            const enemyChar = enemyChars[Math.floor(Math.random() * enemyChars.length)] || this.generateTempEnemy(allCards);
+
+            let result;
+            switch (challengeType) {
+                case 'strength': result = this.resolveStrengthChallenge(playerChar, enemyChar); break;
+                case 'intelligence': result = this.resolveIntelligenceChallenge(playerChar, enemyChar); break;
+                case 'politics': result = this.resolvePoliticsChallenge(playerChar, enemyChar); break;
+                default: result = { result: 'draw', text: '挑战中止', sound: 'click' };
+            }
+
+            // 应用伤害
+            if (result.playerDamage !== undefined && result.playerDamage !== null) {
+                if (result.playerDamage === Infinity) {
+                    this.killCharacter(playerCharIndex, 'player');
+                } else if (result.playerDamage > 0) {
+                    // 检查空城技能（免疫首次伤害）
+                    if (playerChar.skill === '空城' && !playerChar._immuneUsed) {
+                        playerChar._immuneUsed = true;
+                        result.text += ' (空城：免疫！)';
+                        result.playerDamage = 0;
+                    } else if (playerChar.armor > 0) {
+                        const absorbed = Math.min(playerChar.armor, result.playerDamage);
+                        playerChar.armor -= absorbed;
+                        result.playerDamage -= absorbed;
+                        playerChar.health -= result.playerDamage;
+                        if (absorbed > 0) result.text += ` (护甲吸收${absored})`;
+                    } else {
+                        playerChar.health -= result.playerDamage;
+                    }
+                    if (playerChar.health <= 0) {
+                        this.killCharacter(playerCharIndex, 'player');
+                    }
+                }
+            }
+
+            if (result.enemyDamage !== undefined && result.enemyDamage !== null && result.enemyDamage > 0) {
+                enemyChar.health -= result.enemyDamage;
+                if (enemyChar.health <= 0) {
+                    this.killEnemy(enemyChar);
+                }
+            }
+
+            // 处理资源
+            if (result.resources) this.state.addPlayerResources(result.resources.gold, result.resources.wood, result.resources.iron);
+            if (result.resourceLoss) this.state.subtractPlayerResources(result.resourceLoss.gold, result.resourceLoss.wood, result.resourceLoss.iron);
+
+            // 分数
+            if (result.result === 'win') this.state.addPlayerScore();
+            else if (result.result === 'loss') this.state.addEnemyScore();
+
+            return result;
+        }
+
+        killEnemy(target) {
+            const enemies = this.state.getEnemyCharacters();
+            if (enemies.length > 0) {
+                let char;
+                if (target) {
+                    const index = enemies.indexOf(target);
+                    if (index >= 0) char = this.state.removeEnemyCharacter(index);
+                }
+                if (!char) char = enemies.pop();
+                if (char) this.state.addToGraveyard(char);
+            }
+        }
+
+        killCharacter(index, owner) {
+            let character;
+            if (owner === 'player') character = this.state.removePlayerCharacter(index);
+            else character = this.state.removeEnemyCharacter(index);
+            if (character) {
+                this.state.addToGraveyard(character);
+                this.state.addLog(`${character.name} 阵亡！`);
+            }
+        }
+
+        generateRandomChallenge() {
+            const types = ['strength', 'intelligence', 'politics'];
+            return types[Math.floor(Math.random() * types.length)];
+        }
+    }
+
+    /**
+     * Game - 游戏主类
+     */
+    class Game {
+        constructor() {
+            this.state = new GameState();
+            this.battleEngine = new BattleEngine(this.state);
+            this.initGame();
+        }
+
+        initGame() {
+            this.state.allCards = this.createCards();
+            this.shuffleDeck();
+            this.dealInitialCards();
+            this.initSound();
+            this.render();
+            this.bindEvents();
+            this.showMessage('🎮 游戏开始！第1回合，请召唤武将');
+        }
+
+        // ===== 卡牌创建（15个武将，六属性体系） =====
+        // 六属性: strength(武力) leadership(统帅) intelligence(智力) politics(政治) charisma(魅力) soldiers(兵力=血量)
+        createCards() {
+            return [
+                { id: 1,  name: '刘备',   cost: 2, skill: '仁德', skillDesc: '召唤时恢复1点能量',       skillType: 'summon',  strength: 40, leadership: 72, intelligence: 80, politics: 95, charisma: 98, soldiers: 80,  desc: '蜀汉开国皇帝，仁德之君，以德服人', faction: '蜀' },
+                { id: 2,  name: '关羽',   cost: 3, skill: '武圣', skillDesc: '攻击后获得1点护甲',       skillType: 'attack',  strength: 98, leadership: 88, intelligence: 62, politics: 45, charisma: 85, soldiers: 120, desc: '武圣关云长，义薄云天，万军取首', faction: '蜀' },
+                { id: 3,  name: '张飞',   cost: 3, skill: '咆哮', skillDesc: '可连续攻击两次',         skillType: 'attack',  strength: 97, leadership: 65, intelligence: 30, politics: 20, charisma: 45, soldiers: 150, desc: '燕人张翼德，勇猛无双，万人之敌', faction: '蜀' },
+                { id: 4,  name: '赵云',   cost: 4, skill: '龙胆', skillDesc: '受到伤害时反弹1点',      skillType: 'defend',  strength: 95, leadership: 82, intelligence: 70, politics: 55, charisma: 80, soldiers: 100, desc: '常山赵子龙，七进七出，一身是胆', faction: '蜀' },
+                { id: 5,  name: '诸葛亮', cost: 3, skill: '空城', skillDesc: '免疫首次伤害',           skillType: 'defend',  strength: 20, leadership: 75, intelligence: 100,politics: 95, charisma: 88, soldiers: 30,  desc: '卧龙先生，鞠躬尽瘁，神机妙算',   faction: '蜀' },
+                { id: 6,  name: '曹操',   cost: 4, skill: '奸雄', skillDesc: '击杀敌人后抽1张牌',      skillType: 'kill',    strength: 75, leadership: 95, intelligence: 92, politics: 90, charisma: 85, soldiers: 200, desc: '魏武帝，治世之能臣，乱世之奸雄', faction: '魏' },
+                { id: 7,  name: '夏侯惇', cost: 3, skill: '刚烈', skillDesc: '受伤时反击1点伤害',      skillType: 'defend',  strength: 92, leadership: 85, intelligence: 55, politics: 50, charisma: 65, soldiers: 110, desc: '独目将军，拔矢啖睛，刚烈无双',   faction: '魏' },
+                { id: 8,  name: '张辽',   cost: 2, skill: '突袭', skillDesc: '召唤时偷取敌方1张牌',    skillType: 'summon',  strength: 90, leadership: 92, intelligence: 78, politics: 60, charisma: 75, soldiers: 90,  desc: '威震逍遥津，八百破十万',         faction: '魏' },
+                { id: 9,  name: '孙权',   cost: 3, skill: '制衡', skillDesc: '回合结束时可换1张手牌',   skillType: 'end',     strength: 60, leadership: 90, intelligence: 75, politics: 88, charisma: 92, soldiers: 130, desc: '东吴大帝，制衡天下，坐镇江东',   faction: '吴' },
+                { id: 10, name: '周瑜',   cost: 4, skill: '英姿', skillDesc: '回合开始额外抽1张牌',    skillType: 'start',   strength: 65, leadership: 88, intelligence: 90, politics: 75, charisma: 85, soldiers: 85,  desc: '美周郎，赤壁纵火，雄姿英发',     faction: '吴' },
+                { id: 11, name: '陆逊',   cost: 3, skill: '连营', skillDesc: '失去手牌时补1张牌',      skillType: 'draw',    strength: 70, leadership: 85, intelligence: 92, politics: 78, charisma: 72, soldiers: 95,  desc: '夷陵之战，火烧连营七百里',       faction: '吴' },
+                { id: 12, name: '吕布',   cost: 5, skill: '无双', skillDesc: '攻击伤害+1',             skillType: 'attack',  strength: 100,leadership: 75, intelligence: 35, politics: 25, charisma: 70, soldiers: 180, desc: '飞将军，人中吕布，马中赤兔',     faction: '群' },
+                { id: 13, name: '貂蝉',   cost: 2, skill: '离间', skillDesc: '使敌方武将互攻',         skillType: 'skill',   strength: 15, leadership: 45, intelligence: 75, politics: 65, charisma: 100,soldiers: 20,  desc: '闭月之容，连环计策，倾国倾城',   faction: '群' },
+                { id: 14, name: '马超',   cost: 3, skill: '铁骑', skillDesc: '无视敌方护甲',           skillType: 'attack',  strength: 97, leadership: 90, intelligence: 40, politics: 30, charisma: 78, soldiers: 140, desc: '锦马超，西凉铁骑，神威天将',     faction: '群' },
+                { id: 15, name: '黄忠',   cost: 4, skill: '烈弓', skillDesc: '对高血量敌人伤害+2',     skillType: 'attack',  strength: 95, leadership: 80, intelligence: 55, politics: 40, charisma: 60, soldiers: 100, desc: '老当益壮，百步穿杨，定军斩夏侯', faction: '蜀' }
+            ];
+        }
+
+        shuffleDeck() {
+            const cards = this.state.allCards;
+            for (let i = cards.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [cards[i], cards[j]] = [cards[j], cards[i]];
+            }
+            this.state.deck = [...cards];
+        }
+
+        dealInitialCards() {
+            for (let i = 0; i < 4; i++) {
+                this.state.addPlayerHand(this.drawCard());
+                this.state.addEnemyHand(this.drawCard());
+            }
+        }
+
+        drawCard() {
+            if (this.state.deck.length === 0) {
+                this.state.deck = [...this.state.allCards];
+                this.shuffleDeck();
+            }
+            return this.state.deck.pop();
+        }
+
+        // ===== 音频系统 (Web Audio API) =====
+        initSound() {
+            try {
+                this.state.audio.context = new (window.AudioContext || window.webkitAudioContext)();
+            } catch (e) {
+                this.state.audio.enabled = false;
+            }
+        }
+
+        playSound(type) {
+            if (!this.state.audio.enabled || !this.state.audio.context) return;
+            if (this.state.audio.context.state === 'suspended') this.state.audio.context.resume();
+            const ctx = this.state.audio.context;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            const now = ctx.currentTime;
+
+            const configs = {
+                'summon': { type: 'sine', freq: [523, 659, 784], times: [0, 0.1, 0.2], gain: 0.3, duration: 0.3 },
+                'attack': { type: 'sawtooth', freq: 200, freqEnd: 80, gain: 0.2, duration: 0.15 },
+                'win': { type: 'sine', freq: [523, 659, 784, 1047], times: [0, 0.15, 0.3, 0.45], gain: 0.3, duration: 0.6 },
+                'lose': { type: 'sine', freq: [392, 330, 262], times: [0, 0.2, 0.4], gain: 0.3, duration: 0.6 },
+                'draw': { type: 'triangle', freq: 440, freqEnd: 550, gain: 0.2, duration: 0.15 },
+                'click': { type: 'sine', freq: 800, gain: 0.1, duration: 0.05 },
+                'duel': { type: 'square', freq: [150, 200, 150, 200], times: [0, 0.1, 0.2, 0.3], gain: 0.15, duration: 0.4 },
+                'resource': { type: 'sine', freq: 880, freqEnd: 1100, gain: 0.2, duration: 0.2 },
+                'skill': { type: 'sine', freq: [660, 880, 1100], times: [0, 0.08, 0.16], gain: 0.25, duration: 0.25 }
+            };
+
+            const config = configs[type] || configs.click;
+            osc.type = config.type;
+
+            if (Array.isArray(config.freq)) {
+                config.freq.forEach((f, i) => osc.frequency.setValueAtTime(f, now + config.times[i]));
+            } else {
+                osc.frequency.setValueAtTime(config.freq, now);
+                if (config.freqEnd) osc.frequency.exponentialRampToValueAtTime(config.freqEnd, now + config.duration);
+            }
+
+            gain.gain.setValueAtTime(config.gain, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + config.duration);
+            osc.start(now);
+            osc.stop(now + config.duration);
+        }
+
+        // ===== 技能系统（完整15个武将技能） =====
+        triggerSkill(character, triggerType, context = {}) {
+            if (character.skillType !== triggerType) return;
+
+            switch (character.skill) {
+                case '仁德': // 召唤时恢复1点能量
+                    if (character.owner === 'player') {
+                        this.state.addPlayerEnergy(1);
+                        this.playSound('skill');
+                        this.showMessage(`${character.name} 【仁德】恢复1点能量！`);
+                        this.state.addLog(`${character.name} 仁德触发，恢复1能量`);
+                    }
+                    break;
+
+                case '突袭': // 召唤时偷取敌方1张牌
+                    if (this.state.getEnemyHand().length > 0 && character.owner === 'player') {
+                        const idx = Math.floor(Math.random() * this.state.getEnemyHand().length);
+                        const stolenCard = this.state.removeEnemyHand(idx);
+                        this.state.addPlayerHand(stolenCard);
+                        this.playSound('skill');
+                        this.showMessage(`${character.name} 【突袭】偷取敌方1张牌！`);
+                        this.state.addLog(`${character.name} 突袭偷牌`);
+                    }
+                    break;
+
+                case '离间': // 召唤时使敌方武将互攻
+                    if (character.owner === 'player') {
+                        const enemyChars = this.state.getEnemyCharacters();
+                        if (enemyChars.length >= 2) {
+                            const dmg = 2;
+                            enemyChars[0].health -= dmg;
+                            enemyChars[1].health -= dmg;
+                            this.playSound('skill');
+                            this.showMessage(`${character.name} 【离间】敌方武将互攻，各受${dmg}伤害！`);
+                            this.state.addLog(`${character.name} 离间，敌方互攻`);
+                            // 检查是否有角色阵亡
+                            for (let i = enemyChars.length - 1; i >= 0; i--) {
+                                if (enemyChars[i].health <= 0) {
+                                    this.battleEngine.killCharacter(i, 'enemy');
+                                }
+                            }
+                        } else {
+                            this.showMessage(`${character.name} 【离间】敌方武将不足2人，离间无效`);
+                        }
+                    }
+                    break;
+
+                case '武圣': // 攻击后获得1点护甲
+                    if (character.owner === 'player') {
+                        character.armor += 1;
+                        this.playSound('skill');
+                        this.showMessage(`${character.name} 【武圣】获得1点护甲！`);
+                        this.state.addLog(`${character.name} 武圣触发，获得1护甲`);
+                    }
+                    break;
+
+                case '咆哮': // 连续攻击两次 - 标记
+                    if (character.owner === 'player' && !character._hasRoared) {
+                        character._hasRoared = true;
+                        this.playSound('skill');
+                        this.showMessage(`${character.name} 【咆哮】可再次挑战！`);
+                        this.state.addLog(`${character.name} 咆哮触发`);
+                    }
+                    break;
+
+                case '无双': // 攻击伤害+1 - 在挑战结算时处理
+                    // 由 resolveChallenge 的伤害计算后处理
+                    break;
+
+                case '铁骑': // 无视护甲 - 在挑战结算时处理
+                    break;
+
+                case '烈弓': // 对高血量敌人伤害+2 - 在挑战结算时处理
+                    break;
+
+                case '龙胆': // 受到伤害时反弹1点
+                    if (character.owner === 'player' && context.damageSource) {
+                        context.damageSource.health -= 1;
+                        this.playSound('skill');
+                        this.showMessage(`${character.name} 【龙胆】反弹1点伤害！`);
+                        this.state.addLog(`${character.name} 龙胆反弹1伤害`);
+                        if (context.damageSource.health <= 0) {
+                            const idx = this.state.getEnemyCharacters().indexOf(context.damageSource);
+                            if (idx >= 0) this.battleEngine.killEnemy(context.damageSource);
+                        }
+                    }
+                    break;
+
+                case '刚烈': // 受伤时反击1点
+                    if (character.owner === 'player' && context.damageSource) {
+                        context.damageSource.health -= 1;
+                        this.playSound('skill');
+                        this.showMessage(`${character.name} 【刚烈】反击1点伤害！`);
+                        this.state.addLog(`${character.name} 刚烈反击1伤害`);
+                        if (context.damageSource.health <= 0) {
+                            const idx = this.state.getEnemyCharacters().indexOf(context.damageSource);
+                            if (idx >= 0) this.battleEngine.killEnemy(context.damageSource);
+                        }
+                    }
+                    break;
+
+                case '空城': // 免疫首次伤害 - 在 BattleEngine 中处理
+                    break;
+
+                case '奸雄': // 击杀敌人后抽1张牌
+                    if (character.owner === 'player') {
+                        const card = this.drawCard();
+                        this.state.addPlayerHand(card);
+                        this.playSound('skill');
+                        this.showMessage(`${character.name} 【奸雄】击杀敌人，抽取1张牌！`);
+                        this.state.addLog(`${character.name} 奸雄抽牌`);
+                    }
+                    break;
+
+                case '制衡': // 回合结束换1张手牌
+                    if (character.owner === 'player' && this.state.getPlayerHand().length > 0) {
+                        const idx = Math.floor(Math.random() * this.state.getPlayerHand().length);
+                        this.state.removePlayerHand(idx);
+                        this.state.addPlayerHand(this.drawCard());
+                        this.playSound('skill');
+                        this.showMessage(`${character.name} 【制衡】换1张手牌！`);
+                        this.state.addLog(`${character.name} 制衡换牌`);
+                    }
+                    break;
+
+                case '英姿': // 回合开始额外抽1张牌
+                    if (character.owner === 'player') {
+                        const card = this.drawCard();
+                        this.state.addPlayerHand(card);
+                        this.playSound('skill');
+                        this.showMessage(`${character.name} 【英姿】额外抽取1张牌！`);
+                        this.state.addLog(`${character.name} 英姿额外抽牌`);
+                    }
+                    break;
+
+                case '连营': // 失去手牌时补1张牌
+                    if (character.owner === 'player') {
+                        const card = this.drawCard();
+                        this.state.addPlayerHand(card);
+                        this.playSound('skill');
+                        this.showMessage(`${character.name} 【连营】补1张牌！`);
+                        this.state.addLog(`${character.name} 连营补牌`);
+                    }
+                    break;
+            }
+        }
+
+        // 触发所有场上武将的指定类型技能
+        triggerAllSkills(triggerType, context = {}) {
+            const playerChars = this.state.getPlayerCharacters();
+            const enemyChars = this.state.getEnemyCharacters();
+            playerChars.forEach(c => this.triggerSkill(c, triggerType, context));
+            enemyChars.forEach(c => this.triggerSkill(c, triggerType, { ...context, damageSource: null }));
+        }
+
+        // ===== 卡牌召唤 =====
+        selectCard(index) {
+            const turn = this.state.getCurrentTurn();
+            const phase = this.state.getPhase();
+
+            if (turn !== 'player' || phase !== 'summon') {
+                this.showMessage('⏳ 等待召唤阶段...');
+                return;
+            }
+
+            const playerHand = this.state.getPlayerHand();
+            const card = playerHand[index];
+            const playerChars = this.state.getPlayerCharacters();
+
+            if (playerChars.length >= 3) {
+                this.showMessage('⚔️ 战场已满！');
+                return;
+            }
+
+            if (card.cost > this.state.getPlayerEnergy()) {
+                this.showMessage('⚡ 能量不足！');
+                return;
+            }
+
+            this.state.consumePlayerEnergy(card.cost);
+            this.state.removePlayerHand(index);
+
+            // 连营：失去手牌时触发
+            const hasLianYing = this.state.getPlayerCharacters().find(c => c.skill === '连营' && c.owner === 'player');
+
+            const character = { ...card, health: card.soldiers, armor: 0, owner: 'player', _immuneUsed: false, _hasRoared: false };
+            this.state.addPlayerCharacter(character);
+
+            // 召唤技能
+            this.triggerSkill(character, 'summon');
+
+            // 连营检测
+            if (hasLianYing) {
+                this.triggerSkill(hasLianYing, 'draw');
+            }
+
+            this.playSound('summon');
+            this.state.addLog(`召唤 ${character.name}`);
+            this.render();
+        }
+
+        // ===== 战斗系统 =====
+        selectCharacterForChallenge(index) {
+            if (!this.state.isChallengeActive() || this.state.getCurrentTurn() !== 'player') return;
+
+            this.state.selectCharacterForChallenge(index);
+            this.render();
+            this.resolveChallenge(index);
+        }
+
+        resolveChallenge(charIndex) {
+            const playerChars = this.state.getPlayerCharacters();
+            if (!playerChars[charIndex]) return;
+
+            const challengeType = this.state.getChallengeType();
+            const playerChar = playerChars[charIndex];
+
+            const result = this.battleEngine.resolveChallenge(charIndex, challengeType, this.state.allCards);
+            if (!result) return;
+
+            // 无双：攻击伤害+1
+            if (playerChar.skill === '无双' && result.enemyDamage && result.enemyDamage > 0) {
+                result.enemyDamage += 1;
+                result.text += ' 【无双+1】';
+                if (result.detail) result.detail += ' +【无双】伤害+1';
+                this.triggerSkill(playerChar, 'attack');
+            }
+
+            // 烈弓：对高血量敌人伤害+2
+            if (playerChar.skill === '烈弓' && result.enemyDamage && result.enemyDamage > 0) {
+                const enemyChars = this.state.getEnemyCharacters();
+                // 检查是否有高血量敌人（兵力>=100）
+                if (enemyChars.some(e => e.soldiers >= 100)) {
+                    result.enemyDamage += 2;
+                    result.text += ' 【烈弓+2】';
+                    if (result.detail) result.detail += ' +【烈弓】对高血量伤害+2';
+                    this.triggerSkill(playerChar, 'attack');
+                }
+            }
+
+            // 武圣：攻击后获得护甲
+            if (result.result === 'win' && playerChar.skill === '武圣') {
+                this.triggerSkill(playerChar, 'attack');
+            }
+
+            // 咆哮：连续攻击
+            if (playerChar.skill === '咆哮' && !playerChar._hasRoared && result.result === 'win') {
+                this.triggerSkill(playerChar, 'attack');
+            }
+
+            // 奸雄：击杀敌人后抽牌
+            if (playerChar.skill === '奸雄' && result.result === 'win') {
+                const enemyChars = this.state.getEnemyCharacters();
+                // 检查是否击杀了敌人（之前的敌人数量减少了）
+                this.triggerSkill(playerChar, 'kill');
+            }
+
+            // 写入详细战斗日志（在技能加成之后）
+            const challengeNames = { strength: '武力挑战', intelligence: '智力挑战', politics: '政治挑战' };
+            this.state.addLog(`${challengeNames[challengeType] || '挑战'}：${result.text}`);
+            if (result.detail) this.state.addLog(`└ ${result.detail}`);
+
+            this.playSound(result.sound);
+            this.showChallengeResult(result.result, result.text);
+            this.state.deactivateChallenge();
+            this.state.setPhase('summon');
+            this.render();
+
+            // 咆哮可再次挑战
+            if (playerChar._hasRoared && playerChar.health > 0) {
+                playerChar._hasRoared = false;
+                setTimeout(() => {
+                    document.getElementById('result-overlay').style.display = 'none';
+                    // 再次发起挑战
+                    const newChallengeType = this.battleEngine.generateRandomChallenge();
+                    this.state.activateChallenge(newChallengeType);
+                    this.state.switchTurn();
+                    this.state.setPhase('challenge');
+                    this.updateChallengeDisplay();
+                    this.showMessage(`${playerChar.name} 咆哮！再次挑战！`);
+                    this.render();
+                    return;
+                }, 1500);
+                return;
+            }
+
+            setTimeout(() => {
+                document.getElementById('result-overlay').style.display = 'none';
+                this.endRound();
+            }, 1500);
+        }
+
+        showChallengeResult(result, text) {
+            const overlay = document.getElementById('result-overlay');
+            const title = document.getElementById('result-title');
+            const resultText = document.getElementById('result-text');
+
+            title.textContent = result === 'win' ? '🎉 挑战胜利！' : result === 'loss' ? '😢 挑战失败' : '🤝 平局';
+            title.style.color = result === 'win' ? '#4ade80' : result === 'loss' ? '#f87171' : '#ffd700';
+            resultText.innerHTML = `<div class="${result === 'win' ? 'result-win' : result === 'loss' ? 'result-loss' : ''}">${text}</div>`;
+
+            overlay.style.display = 'flex';
+        }
+
+        // ===== 回合管理 =====
+        endTurn() {
+            if (this.state.getCurrentTurn() !== 'player') return;
+
+            // 制衡：回合结束换牌
+            this.triggerAllSkills('end');
+
+            this.state.switchTurn();
+            this.state.setPhase('battle');
+            this.state.setEnemyEnergy(this.state.enemy.maxEnergy);
+
+            document.getElementById('end-turn-btn').disabled = true;
+            document.getElementById('draw-btn').disabled = true;
+
+            this.showMessage('🔰 敌方正在部署...');
+            this.enemyAutoSummon();
+            this.render();
+        }
+
+        enemyAutoSummon() {
+            let remainingEnergy = this.state.getEnemyEnergy();
+            const enemyHand = this.state.getEnemyHand();
+            const enemyChars = this.state.getEnemyCharacters();
+
+            // AI策略：优先召唤综合战力高的卡牌(武力+兵力×统帅/100)
+            const sortedHand = [...enemyHand].sort((a, b) => (b.strength + b.soldiers * b.leadership / 100) - (a.strength + a.soldiers * a.leadership / 100));
+
+            for (const card of sortedHand) {
+                if (enemyChars.length >= 3) break;
+                const idx = enemyHand.indexOf(card);
+                if (idx >= 0 && card.cost <= remainingEnergy) {
+                    remainingEnergy -= card.cost;
+                    this.state.addEnemyCharacter({ ...card, health: card.soldiers, armor: 0, owner: 'enemy', _immuneUsed: false, _hasRoared: false });
+                    this.state.removeEnemyHand(idx);
+                }
+            }
+
+            this.state.setEnemyEnergy(remainingEnergy);
+            this.state.addLog('敌方召唤武将');
+            setTimeout(() => this.startAutoBattle(), 800);
+            this.render();
+        }
+
+        startAutoBattle() {
+            const playerChars = this.state.getPlayerCharacters();
+
+            if (playerChars.length === 0) {
+                this.state.deactivateChallenge();
+                this.showMessage('⚠️ 无法发起挑战');
+                setTimeout(() => this.endRound(), 1000);
+                return;
+            }
+
+            this.state.switchTurn();
+            this.state.setPhase('challenge');
+
+            const challengeType = this.battleEngine.generateRandomChallenge();
+            this.state.activateChallenge(challengeType);
+            this.updateChallengeDisplay();
+            this.showMessage(`⚔️ 挑战类型: ${this.getChallengeName(challengeType)}`);
+            this.render();
+        }
+
+        getChallengeName(type) {
+            const names = { strength: '武力挑战', intelligence: '智力挑战', politics: '政治挑战' };
+            return names[type] || '挑战';
+        }
+
+        endRound() {
+            this.state.addLog('回合结束');
+            const playerChars = this.state.getPlayerCharacters();
+            const enemyChars = this.state.getEnemyCharacters();
+
+            playerChars.forEach(c => this.state.addToGraveyard(c));
+            enemyChars.forEach(c => this.state.addToGraveyard(c));
+            this.state.player.characters = [];
+            this.state.enemy.characters = [];
+
+            document.getElementById('graveyard').innerHTML = `⚰️ 墓地: ${this.state.getGraveyardCount()}`;
+
+            this.checkGameOver();
+            if (!this.state.isGameOver()) {
+                setTimeout(() => this.startPlayerTurn(), 1000);
+            }
+        }
+
+        startPlayerTurn() {
+            this.state.nextTurn();
+            this.state.turn.current = 'player';
+            this.state.setPhase('summon');
+            this.state.deactivateChallenge();
+            this.state.resetPlayerEnergy();
+
+            document.getElementById('end-turn-btn').disabled = false;
+            document.getElementById('draw-btn').disabled = false;
+
+            // 双方抽牌
+            if (this.state.getPlayerHand().length < 7) {
+                this.state.addPlayerHand(this.drawCard());
+            }
+            if (this.state.getEnemyHand().length < 7) {
+                this.state.addEnemyHand(this.drawCard());
+            }
+
+            // 英姿：回合开始额外抽牌
+            const playerChars = this.state.getPlayerCharacters();
+            playerChars.forEach(c => this.triggerSkill(c, 'start'));
+
+            const turnCount = this.state.getTurnCount();
+            this.showMessage(`📜 第${turnCount}回合！请召唤武将`);
+            this.checkGameOver();
+            this.render();
+        }
+
+        checkGameOver() {
+            const playerScore = this.state.getPlayerScore();
+            const enemyScore = this.state.getEnemyScore();
+
+            // 先到5胜获胜
+            if (playerScore >= 5) {
+                this.state.setGameOver(true);
+                this.playSound('win');
+                document.getElementById('game-over-title').textContent = '🎉 胜利！';
+                document.getElementById('game-over-title').style.color = '#ffd700';
+                document.getElementById('game-over-score').textContent = `最终比分 — 玩家 ${playerScore} : ${enemyScore} 敌方`;
+                document.getElementById('game-over-overlay').style.display = 'flex';
+                document.getElementById('end-turn-btn').disabled = true;
+                return;
+            } else if (enemyScore >= 5) {
+                this.state.setGameOver(true);
+                this.playSound('lose');
+                document.getElementById('game-over-title').textContent = '💀 战败...';
+                document.getElementById('game-over-title').style.color = '#f87171';
+                document.getElementById('game-over-score').textContent = `最终比分 — 玩家 ${playerScore} : ${enemyScore} 敌方`;
+                document.getElementById('game-over-overlay').style.display = 'flex';
+                document.getElementById('end-turn-btn').disabled = true;
+                return;
+            }
+
+            // 兜底：一方无武将且无手牌
+            const playerHand = this.state.getPlayerHand();
+            const playerChars = this.state.getPlayerCharacters();
+            const enemyHand = this.state.getEnemyHand();
+            const enemyChars = this.state.getEnemyCharacters();
+
+            if (enemyChars.length === 0 && enemyHand.length === 0) {
+                this.state.setGameOver(true);
+                this.playSound('win');
+                document.getElementById('game-over-title').textContent = '🎉 胜利！';
+                document.getElementById('game-over-title').style.color = '#ffd700';
+                document.getElementById('game-over-score').textContent = `最终比分 — 玩家 ${playerScore} : ${enemyScore} 敌方`;
+                document.getElementById('game-over-overlay').style.display = 'flex';
+                document.getElementById('end-turn-btn').disabled = true;
+            } else if (playerChars.length === 0 && playerHand.length === 0) {
+                this.state.setGameOver(true);
+                this.playSound('lose');
+                document.getElementById('game-over-title').textContent = '💀 战败...';
+                document.getElementById('game-over-title').style.color = '#f87171';
+                document.getElementById('game-over-score').textContent = `最终比分 — 玩家 ${playerScore} : ${enemyScore} 敌方`;
+                document.getElementById('game-over-overlay').style.display = 'flex';
+                document.getElementById('end-turn-btn').disabled = true;
+            }
+        }
+
+        drawCardBtn() {
+            if (this.state.getCurrentTurn() !== 'player' || this.state.getPlayerHand().length >= 7) {
+                this.showMessage('❌ 无法抽牌！');
+                return;
+            }
+            this.state.addPlayerHand(this.drawCard());
+            this.playSound('draw');
+            this.showMessage('🃏 抽牌成功！');
+            this.render();
+        }
+
+        skipChallenge() {
+            this.state.addEnemyScore();
+            this.showMessage('😢 跳过挑战，敌方得分！');
+            this.playSound('lose');
+            this.state.deactivateChallenge();
+            this.state.getPlayerCharacters().forEach(c => this.state.addToGraveyard(c));
+            this.state.getEnemyCharacters().forEach(c => this.state.addToGraveyard(c));
+            this.state.player.characters = [];
+            this.state.enemy.characters = [];
+            document.getElementById('graveyard').innerHTML = `⚰️ 墓地: ${this.state.getGraveyardCount()}`;
+            this.render();
+            setTimeout(() => this.startPlayerTurn(), 1000);
+        }
+
+        // ===== 渲染系统 =====
+        render() {
+            this.renderPlayerHand();
+            this.renderEnemyHand();
+            this.renderPlayerCharacters();
+            this.renderEnemyCharacters();
+            this.updateTurnIndicator();
+            this.updateEnergyDisplay();
+            this.updateResourcesDisplay();
+            this.updateChallengeDisplay();
+            this.updateScoreDisplay();
+        }
+
+        renderPlayerHand() {
+            const handArea = document.getElementById('player-hand');
+            handArea.innerHTML = '';
+            this.state.getPlayerHand().forEach((card, index) => {
+                const el = document.createElement('div');
+                el.className = `hand-card ${card.cost <= this.state.getPlayerEnergy() ? 'can-summon' : ''}`;
+                el.dataset.index = index;
+                el.innerHTML = `<div class="stat-cost">${card.cost}</div><div class="character-name">${card.name}</div><div style="font-size:0.6em;color:#a78bfa;text-align:center">${card.skill}</div><div class="stat-six-grid"><div class="sg-item">武<span class="sg-val">${card.strength}</span></div><div class="sg-item">智<span class="sg-val">${card.intelligence}</span></div><div class="sg-item">兵<span class="sg-val" style="color:#4ade80">${card.soldiers}</span></div></div>`;
+                el.addEventListener('click', () => this.selectCard(index));
+                handArea.appendChild(el);
+            });
+        }
+
+        renderEnemyHand() {
+            const handArea = document.getElementById('enemy-hand');
+            handArea.innerHTML = '';
+            for (let i = 0; i < this.state.getEnemyHand().length; i++) {
+                const el = document.createElement('div');
+                el.className = 'card-placeholder';
+                el.textContent = '?';
+                handArea.appendChild(el);
+            }
+        }
+
+        renderPlayerCharacters() {
+            const slots = document.getElementById('player-characters');
+            slots.innerHTML = '';
+            this.state.getPlayerCharacters().forEach((char, index) => {
+                const el = document.createElement('div');
+                el.className = `character-card player-character ${this.state.challenge.selectedCharacterIndex === index ? 'selected' : ''}`;
+                el.dataset.index = index;
+                let html = `<div class="stat-cost">${char.cost}</div>`;
+                if (char.armor > 0) html += `<div class="stat-armor">🛡${char.armor}</div>`;
+                if (char.skill === '空城' && !char._immuneUsed) html += `<div class="stat-immune">🌀</div>`;
+                html += `<div class="character-name">${char.name}</div>`;
+                html += `<div class="character-skill-name">${char.skill}</div>`;
+                html += `<div class="stat-six-grid"><div class="sg-item">武<span class="sg-val">${char.strength}</span></div><div class="sg-item">统<span class="sg-val">${char.leadership}</span></div><div class="sg-item">智<span class="sg-val">${char.intelligence}</span></div><div class="sg-item">政<span class="sg-val">${char.politics}</span></div><div class="sg-item">魅<span class="sg-val">${char.charisma}</span></div><div class="sg-item">兵<span class="sg-val" style="color:#4ade80">${char.health}</span></div></div>`;
+                const pct = Math.max(0, Math.min(100, (char.health / char.soldiers) * 100));
+                html += `<div class="stat-soldiers-bar"><div class="bar-fill" style="width:${pct}%"></div></div>`;
+                el.innerHTML = html;
+                el.addEventListener('click', () => this.selectCharacterForChallenge(index));
+                slots.appendChild(el);
+            });
+        }
+
+        renderEnemyCharacters() {
+            const slots = document.getElementById('enemy-characters');
+            slots.innerHTML = '';
+            this.state.getEnemyCharacters().forEach((char) => {
+                const el = document.createElement('div');
+                el.className = 'character-card enemy-character';
+                let html = `<div class="stat-cost">${char.cost}</div>`;
+                if (char.armor > 0) html += `<div class="stat-armor">🛡${char.armor}</div>`;
+                html += `<div class="character-name">${char.name}</div>`;
+                html += `<div class="character-skill-name">${char.skill}</div>`;
+                html += `<div class="stat-six-grid"><div class="sg-item">武<span class="sg-val">${char.strength}</span></div><div class="sg-item">统<span class="sg-val">${char.leadership}</span></div><div class="sg-item">智<span class="sg-val">${char.intelligence}</span></div><div class="sg-item">政<span class="sg-val">${char.politics}</span></div><div class="sg-item">魅<span class="sg-val">${char.charisma}</span></div><div class="sg-item">兵<span class="sg-val" style="color:#4ade80">${char.health}</span></div></div>`;
+                const pct = Math.max(0, Math.min(100, (char.health / char.soldiers) * 100));
+                html += `<div class="stat-soldiers-bar"><div class="bar-fill" style="width:${pct}%;background:linear-gradient(90deg,#f87171,#ef4444)"></div></div>`;
+                el.innerHTML = html;
+                slots.appendChild(el);
+            });
+        }
+
+        updateTurnIndicator() {
+            document.getElementById('round-indicator').textContent = `第${this.state.getTurnCount()}回合`;
+            document.getElementById('turn-indicator').textContent = this.state.getCurrentTurn() === 'player' ? '玩家回合' : '敌方回合';
+            document.getElementById('phase-indicator').textContent = this.getPhaseText() + '阶段';
+        }
+
+        getPhaseText() {
+            const phases = { 'challenge': '挑战', 'summon': '召唤', 'main': '主', 'end': '结束', 'battle': '准备' };
+            return phases[this.state.getPhase()] || '准备';
+        }
+
+        updateEnergyDisplay() {
+            const pe = this.state.getPlayerEnergy();
+            const me = this.state.player.maxEnergy;
+            const ee = this.state.getEnemyEnergy();
+            const eme = this.state.enemy.maxEnergy;
+            document.querySelector('.player-energy span').textContent = `⚡${pe}/${me}`;
+            document.querySelector('.enemy-energy span').textContent = `⚡${ee}/${eme}`;
+        }
+
+        updateResourcesDisplay() {
+            const pr = this.state.player.resources;
+            const er = this.state.enemy.resources;
+            document.getElementById('gold-count').textContent = pr.gold;
+            document.getElementById('wood-count').textContent = pr.wood;
+            document.getElementById('iron-count').textContent = pr.iron;
+            document.getElementById('enemy-gold-top').textContent = er.gold;
+            document.getElementById('enemy-wood-top').textContent = er.wood;
+            document.getElementById('enemy-iron-top').textContent = er.iron;
+        }
+
+        updateScoreDisplay() {
+            document.getElementById('player-score').textContent = this.state.getPlayerScore();
+            document.getElementById('enemy-score').textContent = this.state.getEnemyScore();
+        }
+
+        updateChallengeDisplay() {
+            const typeEl = document.getElementById('challenge-type');
+            const descEl = document.getElementById('challenge-desc');
+            const hintEl = document.getElementById('challenge-hint');
+            const skipBtn = document.getElementById('skip-challenge');
+
+            if (!this.state.isChallengeActive()) {
+                typeEl.textContent = '⏳ 准备中...';
+                typeEl.className = '';
+                descEl.textContent = '召唤武将，准备迎接挑战！';
+                hintEl.textContent = '';
+                skipBtn.style.display = 'none';
+                return;
+            }
+
+            skipBtn.style.display = 'inline-block';
+            const texts = {
+                strength: { name: '⚔️ 武力挑战', desc: '敌军来犯，以武力定胜负！', hint: '💡 武力+兵力×统帅加成，可能触发单挑' },
+                intelligence: { name: '🧠 智力挑战', desc: '敌军挑衅，比拼智谋！', hint: '💡 智力+统帅辅助，带概率判定' },
+                politics: { name: '👑 政治挑战', desc: '外交博弈，争夺资源！', hint: '💡 政治+魅力，胜利获得资源' }
+            };
+            const challengeType = this.state.getChallengeType();
+            const info = texts[challengeType] || texts.strength;
+            typeEl.textContent = info.name;
+            typeEl.className = `challenge-type ${challengeType}`;
+            descEl.textContent = info.desc;
+            hintEl.textContent = info.hint;
+        }
+
+        // ===== 编辑卡牌 =====
+        openEditor() {
+            const grid = document.getElementById('editor-grid');
+            grid.innerHTML = '';
+            this.state.allCards.forEach((card, index) => {
+                const el = document.createElement('div');
+                el.className = 'editor-card';
+                el.dataset.index = index;
+                el.innerHTML = `<h4>${card.name}</h4><div class="stats-grid"><div class="stat-row"><span class="stat-label">武力</span><span class="stat-value">${card.strength}</span></div><div class="stat-row"><span class="stat-label">统帅</span><span class="stat-value">${card.leadership}</span></div><div class="stat-row"><span class="stat-label">智力</span><span class="stat-value">${card.intelligence}</span></div><div class="stat-row"><span class="stat-label">政治</span><span class="stat-value">${card.politics}</span></div><div class="stat-row"><span class="stat-label">魅力</span><span class="stat-value">${card.charisma}</span></div><div class="stat-row"><span class="stat-label">兵力</span><span class="stat-value">${card.soldiers}</span></div><div class="stat-row"><span class="stat-label">费用</span><span class="stat-value">${card.cost}</span></div><div class="stat-row"><span class="stat-label">技能</span><span class="stat-value" style="color:#a78bfa">${card.skill}</span></div></div>`;
+                el.addEventListener('click', () => this.selectCardForEdit(index));
+                grid.appendChild(el);
+            });
+            document.getElementById('editor-modal').style.display = 'block';
+        }
+
+        selectCardForEdit(index) {
+            this.state.ui.selectedEditCard = index;
+            document.querySelectorAll('.editor-card').forEach((card, i) => card.classList.toggle('selected', i === index));
+            const card = this.state.allCards[index];
+            document.getElementById('edit-form-title').textContent = `编辑 ${card.name}`;
+            document.getElementById('edit-strength').value = card.strength;
+            document.getElementById('edit-leadership').value = card.leadership;
+            document.getElementById('edit-intelligence').value = card.intelligence;
+            document.getElementById('edit-politics').value = card.politics;
+            document.getElementById('edit-charisma').value = card.charisma;
+            document.getElementById('edit-soldiers').value = card.soldiers;
+            document.getElementById('edit-cost').value = card.cost;
+            document.getElementById('edit-form').style.display = 'block';
+        }
+
+        saveCardEdit() {
+            if (this.state.ui.selectedEditCard === null) return;
+            const card = this.state.allCards[this.state.ui.selectedEditCard];
+            card.strength = parseInt(document.getElementById('edit-strength').value) || 0;
+            card.leadership = parseInt(document.getElementById('edit-leadership').value) || 0;
+            card.intelligence = parseInt(document.getElementById('edit-intelligence').value) || 0;
+            card.politics = parseInt(document.getElementById('edit-politics').value) || 0;
+            card.charisma = parseInt(document.getElementById('edit-charisma').value) || 0;
+            card.soldiers = parseInt(document.getElementById('edit-soldiers').value) || 0;
+            card.cost = parseInt(document.getElementById('edit-cost').value) || 1;
+            this.showMessage(`✅ ${card.name} 编辑保存成功！`);
+            this.openEditor();
+        }
+
+        cancelEdit() {
+            document.getElementById('edit-form').style.display = 'none';
+        }
+
+        // ===== 武将图鉴 =====
+        openCodex() {
+            this._codexSelectedIndex = null;
+            document.getElementById('codex-detail-view').style.display = 'none';
+            document.getElementById('codex-add-form').style.display = 'none';
+            document.getElementById('codex-placeholder').style.display = 'block';
+            document.getElementById('codex-search').value = '';
+            document.querySelectorAll('.faction-btn').forEach(b => { b.classList.remove('active'); b.style.opacity = '0.5'; });
+            document.getElementById('codex-modal').style.display = 'block';
+            this.renderCodexList();
+        }
+
+        closeCodex() {
+            document.getElementById('codex-modal').style.display = 'none';
+        }
+
+        renderCodexList() {
+            const list = document.getElementById('codex-list');
+            list.innerHTML = '';
+            const search = (document.getElementById('codex-search').value || '').trim().toLowerCase();
+            const activeFactions = [...document.querySelectorAll('.faction-btn.active')].map(b => b.dataset.faction);
+
+            const factionColors = { '魏': '#3b82f6', '蜀': '#22c55e', '吴': '#f59e0b', '群': '#8b5cf6' };
+
+            this.state.allCards.forEach((card, index) => {
+                // 阵营过滤
+                if (activeFactions.length > 0 && !activeFactions.includes(card.faction)) return;
+                // 搜索过滤
+                if (search && !card.name.toLowerCase().includes(search) && !(card.skill || '').toLowerCase().includes(search) && !(card.desc || '').toLowerCase().includes(search)) return;
+
+                const el = document.createElement('div');
+                el.className = `codex-item${this._codexSelectedIndex === index ? ' active' : ''}`;
+                const fc = factionColors[card.faction] || '#666';
+                el.innerHTML = `<div class="ci-cost">${card.cost}</div><div><div class="ci-name">${card.name} <span style="font-size:0.7em;color:${fc};border:1px solid ${fc};border-radius:8px;padding:0 5px;">${card.faction || '?'}</span></div><div class="ci-skill">${card.skill}</div><div style="color:#888;font-size:0.7em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${card.desc || ''}</div></div>`;
+                el.addEventListener('click', () => this.showCodexDetail(index));
+                list.appendChild(el);
+            });
+        }
+
+        showCodexDetail(index) {
+            this._codexSelectedIndex = index;
+            const card = this.state.allCards[index];
+            const detailView = document.getElementById('codex-detail-view');
+            const skillTypeNames = { summon: '召唤时', attack: '攻击时', defend: '防御时', kill: '击杀时', start: '回合开始', end: '回合结束', draw: '抽牌时', skill: '主动技能' };
+
+            // 战力计算
+            const combatPower = (card.strength + card.soldiers * card.leadership / 100).toFixed(1);
+            const intelPower = (card.intelligence + card.leadership * 0.5).toFixed(1);
+            const politicsPower = (card.politics + card.charisma);
+
+            detailView.innerHTML = `
+                <div style="display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap;">
+                    <div class="codex-detail-card">
+                        <div class="cdc-name">${card.name} <span style="font-size:0.6em;color:${({ '魏': '#3b82f6', '蜀': '#22c55e', '吴': '#f59e0b', '群': '#8b5cf6' })[card.faction] || '#666'};border:1px solid ${({ '魏': '#3b82f6', '蜀': '#22c55e', '吴': '#f59e0b', '群': '#8b5cf6' })[card.faction] || '#666'};border-radius:10px;padding:1px 8px;vertical-align:middle;">${card.faction || '?'}</span></div>
+                        <div style="text-align:center;color:#94a3b8;font-size:0.8em;margin-bottom:4px;">${card.desc || ''}</div>
+                        <div class="cdc-skill">【${card.skill}】</div>
+                        <div class="cdc-desc">${card.skillDesc || ''}<br><span style="color:#60a5fa;font-size:0.85em;">触发：${skillTypeNames[card.skillType] || card.skillType}</span></div>
+                        <div class="cdc-stats">
+                            <div><div class="cdc-stat-label">武力</div><div class="cdc-stat-val">${card.strength}</div></div>
+                            <div><div class="cdc-stat-label">统帅</div><div class="cdc-stat-val">${card.leadership}</div></div>
+                            <div><div class="cdc-stat-label">智力</div><div class="cdc-stat-val">${card.intelligence}</div></div>
+                            <div><div class="cdc-stat-label">政治</div><div class="cdc-stat-val">${card.politics}</div></div>
+                            <div><div class="cdc-stat-label">魅力</div><div class="cdc-stat-val">${card.charisma}</div></div>
+                            <div><div class="cdc-stat-label">兵力</div><div class="cdc-stat-val" style="color:#4ade80">${card.soldiers}</div></div>
+                        </div>
+                        <div class="cdc-cost-row">⚡ 费用: ${card.cost}</div>
+                    </div>
+                    <div style="flex:1; min-width:200px;">
+                        <h3 style="color:#ffd700; margin-bottom:10px;">📊 战力分析</h3>
+                        <div style="background:rgba(255,255,255,0.05); border-radius:8px; padding:12px; margin-bottom:10px;">
+                            <div style="margin-bottom:6px;">⚔️ <strong style="color:#f87171;">武力战力</strong>: ${combatPower} <span style="color:#666;font-size:0.85em;">(武${card.strength}+兵${card.soldiers}×统${card.leadership}/100)</span></div>
+                            <div style="margin-bottom:6px;">🧠 <strong style="color:#60a5fa;">智力战力</strong>: ${intelPower} <span style="color:#666;font-size:0.85em;">(智${card.intelligence}+统${card.leadership}×0.5)</span></div>
+                            <div>👑 <strong style="color:#fbbf24;">政治战力</strong>: ${politicsPower} <span style="color:#666;font-size:0.85em;">(政${card.politics}+魅${card.charisma})</span></div>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <button class="btn btn-danger" onclick="game.deleteHero(${index})" style="font-size:0.8em;">🗑 删除</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('codex-detail-view').style.display = 'block';
+            document.getElementById('codex-add-form').style.display = 'none';
+            document.getElementById('codex-placeholder').style.display = 'none';
+            this.renderCodexList();
+        }
+
+        showAddHeroForm() {
+            document.getElementById('codex-detail-view').style.display = 'none';
+            document.getElementById('codex-add-form').style.display = 'block';
+            document.getElementById('codex-placeholder').style.display = 'none';
+            this._codexSelectedIndex = null;
+            this.renderCodexList();
+            document.getElementById('add-name').value = '';
+            document.getElementById('add-strength').value = 50;
+            document.getElementById('add-intelligence').value = 50;
+            document.getElementById('add-politics').value = 50;
+            document.getElementById('add-soldiers').value = 80;
+            document.getElementById('add-skill').value = '';
+            document.getElementById('add-skill-desc').value = '';
+            document.getElementById('add-desc').value = '';
+            document.getElementById('add-faction').value = '蜀';
+        }
+
+        saveNewHero() {
+            const name = document.getElementById('add-name').value.trim();
+            if (!name) { this.showMessage('❌ 请输入武将姓名！'); return; }
+
+            const strength = parseInt(document.getElementById('add-strength').value) || 50;
+            const intelligence = parseInt(document.getElementById('add-intelligence').value) || 50;
+            const politics = parseInt(document.getElementById('add-politics').value) || 50;
+            const soldiers = parseInt(document.getElementById('add-soldiers').value) || 80;
+            const leadership = Math.round((strength + intelligence) / 2);
+            const charisma = politics;
+            const cost = Math.max(1, Math.min(10, Math.round((strength + intelligence + politics) / 30)));
+            const skillName = document.getElementById('add-skill').value.trim() || '天赋';
+            const skillDesc = document.getElementById('add-skill-desc').value.trim() || '自定义技能';
+            const desc = document.getElementById('add-desc').value.trim() || '';
+
+            const newCard = {
+                id: this.state.allCards.length + 1,
+                name, cost, skill: skillName, skillDesc, desc,
+                skillType: 'summon', faction: document.getElementById('add-faction').value || '群',
+                strength, leadership, intelligence, politics, charisma, soldiers
+            };
+
+            this.state.allCards.push(newCard);
+            this.state.addLog(`新增武将：${newCard.name}`);
+            this.showMessage(`✅ 武将【${newCard.name}】已加入图鉴！`);
+            this.renderCodexList();
+            this.showCodexDetail(this.state.allCards.length - 1);
+        }
+
+        deleteHero(index) {
+            const card = this.state.allCards[index];
+            if (!card) return;
+            if (this.state.allCards.length <= 1) { this.showMessage('❌ 至少保留一个武将！'); return; }
+            this.state.allCards.splice(index, 1);
+            this._codexSelectedIndex = null;
+            document.getElementById('codex-detail-view').style.display = 'none';
+            document.getElementById('codex-placeholder').style.display = 'block';
+            this.renderCodexList();
+            this.showMessage(`🗑 已删除武将【${card.name}】`);
+        }
+
+        // ===== 战斗日志 =====
+        openBattleLog() {
+            const content = document.getElementById('battle-log-content');
+            content.innerHTML = '';
+            const logs = this.state.getLogs();
+            if (logs.length === 0) {
+                content.innerHTML = '<div style="color: #666; text-align: center;">暂无战斗记录</div>';
+            } else {
+                logs.forEach((log, index) => {
+                    const el = document.createElement('div');
+                    el.textContent = log;
+                    const isDetail = log.startsWith('└');
+                    if (isDetail) {
+                        el.style.color = '#a78bfa';
+                        el.style.fontSize = '0.85em';
+                        el.style.padding = '2px 0 4px 12px';
+                        el.style.borderBottom = '1px solid rgba(255,255,255,0.1)';
+                    } else {
+                        el.style.color = index === 0 ? '#4ade80' : '#ccc';
+                        el.style.padding = '4px 0';
+                        el.style.borderBottom = '1px solid rgba(255,255,255,0.1)';
+                    }
+                    content.appendChild(el);
+                });
+            }
+            document.getElementById('battle-log-modal').style.display = 'block';
+        }
+
+        closeBattleLog() {
+            document.getElementById('battle-log-modal').style.display = 'none';
+        }
+
+        // ===== 消息显示 =====
+        showMessage(message) {
+            const box = document.getElementById('message-box');
+            box.textContent = message;
+            box.style.display = 'block';
+            this.state.addLog(message);
+            setTimeout(() => { box.style.display = 'none'; }, 1500);
+        }
+
+        // ===== 事件绑定 =====
+        bindEvents() {
+            document.getElementById('draw-btn').addEventListener('click', () => this.drawCardBtn());
+            document.getElementById('end-turn-btn').addEventListener('click', () => this.endTurn());
+            document.getElementById('codex-btn').addEventListener('click', () => this.openCodex());
+            document.getElementById('battle-log-btn').addEventListener('click', () => this.openBattleLog());
+            document.getElementById('edit-btn').addEventListener('click', () => this.openEditor());
+            document.getElementById('restart-btn').addEventListener('click', () => this.restartGame());
+            document.getElementById('close-editor').addEventListener('click', () => { document.getElementById('editor-modal').style.display = 'none'; });
+            document.getElementById('close-battle-log').addEventListener('click', () => this.closeBattleLog());
+            document.getElementById('close-codex').addEventListener('click', () => this.closeCodex());
+            // 阵营过滤按钮
+            document.querySelectorAll('.faction-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    btn.classList.toggle('active');
+                    btn.style.opacity = btn.classList.contains('active') ? '1' : '0.5';
+                    this.renderCodexList();
+                });
+            });
+            // 搜索框
+            document.getElementById('codex-search').addEventListener('input', () => this.renderCodexList());
+            document.getElementById('add-hero-btn').addEventListener('click', () => this.showAddHeroForm());
+            document.getElementById('save-new-hero').addEventListener('click', () => this.saveNewHero());
+            document.getElementById('cancel-new-hero').addEventListener('click', () => {
+                document.getElementById('codex-add-form').style.display = 'none';
+                document.getElementById('codex-placeholder').style.display = 'block';
+            });
+            document.getElementById('save-edit').addEventListener('click', () => this.saveCardEdit());
+            document.getElementById('cancel-edit').addEventListener('click', () => this.cancelEdit());
+            document.getElementById('skip-challenge').addEventListener('click', () => this.skipChallenge());
+            document.getElementById('result-continue').addEventListener('click', () => { document.getElementById('result-overlay').style.display = 'none'; });
+            document.getElementById('game-over-restart').addEventListener('click', () => {
+                document.getElementById('game-over-overlay').style.display = 'none';
+                this.restartGame();
+            });
+
+            window.addEventListener('click', (e) => {
+                document.querySelectorAll('.modal').forEach(modal => {
+                    if (e.target === modal) modal.style.display = 'none';
+                });
+            });
+        }
+
+        // ===== 游戏重启 =====
+        restartGame() {
+            this.state.reset();
+            this.state.allCards = this.createCards();
+            this.shuffleDeck();
+            this.dealInitialCards();
+            document.getElementById('end-turn-btn').disabled = false;
+            document.getElementById('draw-btn').disabled = false;
+            document.getElementById('graveyard').innerHTML = '⚰️ 墓地: 0';
+            document.getElementById('game-over-overlay').style.display = 'none';
+            this.initSound();
+            this.render();
+            this.bindEvents();
+            this.showMessage('🔄 重新开始！第1回合，请召唤武将');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => { window.game = new Game(); });
+    </script>
+</body>
+</html>
